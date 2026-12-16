@@ -1,11 +1,22 @@
-<div align="center">
+# IMBRIX AI — Smart Rainwater Harvesting Website
 
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+**Tagline:** *Intelligence That Turns Rain Into Resources.*
 
-  <h1>Built with AI Studio</h2>
+IMBRIX AI is a full-stack smart rainwater harvesting website featuring live cistern telemetry, AI rainfall intelligence, rooftop catchment detection & yield calculator, an interactive Three.js 3D Digital Twin, GIS smart water map, AquaAI assistant, and downloadable PDF analytics reports.
 
-  <p>The fastest path from prompt to production with Gemini.</p>
+## Modules
 
-  <a href="https://aistudio.google.com/apps">Start building</a>
+- **Home:** Hero overview, live animated water tanks with hardware-safe pump & valve controls, circular KPI progress rings, inflow/outflow balance charts, rainfall outlook, and AI recommendations.
+- **Intelligence:** AI Rainfall Intelligence, Smart Rooftop Detection (image upload + Gemini Vision / geometric fallback) & Harvesting Calculator, IoT ESP32 telemetry & Water Quality monitoring, AI Water Optimization & Leak Detection, GIS & Flood Map, and Analytics + PDF Export.
+- **Digital Twin:** Interactive Three.js 3D building, rooftop catchment, gutters, first-flush vortex filter, live liquid-level storage tank, pump/valve assembly, recharge pit, and animated rain/flow particles.
+- **AquaAI:** Conversational hydrological assistant grounded with live building, rooftop, tank, and forecast context.
+- **Settings:** Building & city details, notification center, language, and theme preferences.
 
-</div>
+## Running Locally
+
+```bash
+npm install
+npm run dev
+npm run lint
+npm run build
+```

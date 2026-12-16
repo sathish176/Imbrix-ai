@@ -1,0 +1,6 @@
+{
+  "name": "IMBRIX AI",
+  "description": "Intelligence That Turns Rain Into Resources — AI-powered smart rainwater harvesting, 3D Digital Twin, IoT telemetry, and AquaAI platform.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
