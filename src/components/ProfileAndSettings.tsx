@@ -1,19 +1,15 @@
-import { Bell, Building2, Globe, SunMoon } from 'lucide-react';
+import { Bell, Building2, Globe } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 import { api } from '../lib/api';
 import type { DashboardResponse, NotificationItem } from '../types';
 
 interface ProfileAndSettingsProps {
   dashboard: DashboardResponse | null;
-  theme: 'dark' | 'light';
-  onToggleTheme: (theme: 'dark' | 'light') => void;
   onRefreshDashboard: () => void;
 }
 
 export const ProfileAndSettings: React.FC<ProfileAndSettingsProps> = ({
   dashboard,
-  theme,
-  onToggleTheme,
   onRefreshDashboard,
 }) => {
   const [buildingName, setBuildingName] = useState(dashboard?.building?.name || '');
@@ -51,11 +47,10 @@ export const ProfileAndSettings: React.FC<ProfileAndSettingsProps> = ({
       buildingName,
       city,
       language,
-      theme,
       notificationPrefs: prefs,
     });
     onRefreshDashboard();
-    setStatusMsg('Building configuration and display preferences saved.');
+    setStatusMsg('Building configuration and alert preferences saved.');
   };
 
   const handleMarkRead = async (id: number) => {
@@ -71,7 +66,7 @@ export const ProfileAndSettings: React.FC<ProfileAndSettingsProps> = ({
   return (
     <div className="space-y-6">
       <div>
-        <div className="text-xs text-slate-400">Building Configuration, Alerts & Display Preferences</div>
+        <div className="text-xs text-slate-400">Building Configuration, Alerts & Regional Preferences</div>
         <h1 className="font-display mt-1 text-2xl font-bold text-white sm:text-3xl">System Settings</h1>
       </div>
 
@@ -82,14 +77,13 @@ export const ProfileAndSettings: React.FC<ProfileAndSettingsProps> = ({
       )}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Building & Interface Settings */}
         <form
           onSubmit={handleSave}
           className="space-y-5 rounded-xl border border-cyan-400/15 bg-[#0D223B]/75 p-6 lg:col-span-6"
         >
           <div className="flex items-center gap-2.5 border-b border-white/10 pb-4">
             <Building2 className="h-5 w-5 text-[#00D9FF]" />
-            <h2 className="font-display text-base font-semibold text-white">Property & Catchment Preferences</h2>
+            <h2 className="font-display text-base font-semibold text-white">Property & Catchment Configuration</h2>
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -113,48 +107,20 @@ export const ProfileAndSettings: React.FC<ProfileAndSettingsProps> = ({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 border-t border-white/10 pt-4 sm:grid-cols-2">
-            <div>
-              <label className="mb-1 flex items-center gap-1.5 text-xs text-slate-300">
-                <Globe className="h-3.5 w-3.5 text-cyan-300" /> Language
-              </label>
-              <select
-                value={language}
-                onChange={(e) => setLanguage(e.target.value)}
-                className="w-full rounded-lg border border-cyan-400/20 bg-[#071426] px-3 py-2 text-sm text-white"
-              >
-                <option value="en">English (US)</option>
-                <option value="ta">Tamil (தமிழ்)</option>
-                <option value="hi">Hindi (हिन्दी)</option>
-                <option value="es">Español</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="mb-1 flex items-center gap-1.5 text-xs text-slate-300">
-                <SunMoon className="h-3.5 w-3.5 text-cyan-300" /> Interface Theme
-              </label>
-              <div className="grid grid-cols-2 gap-1 rounded-lg border border-cyan-400/20 bg-[#071426] p-1">
-                <button
-                  type="button"
-                  onClick={() => onToggleTheme('dark')}
-                  className={`rounded-md py-1.5 text-xs font-medium ${
-                    theme === 'dark' ? 'bg-[#123A58] text-[#00D9FF]' : 'text-slate-400'
-                  }`}
-                >
-                  Midnight Navy
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onToggleTheme('light')}
-                  className={`rounded-md py-1.5 text-xs font-medium ${
-                    theme === 'light' ? 'bg-[#123A58] text-[#00D9FF]' : 'text-slate-400'
-                  }`}
-                >
-                  Daylight Slate
-                </button>
-              </div>
-            </div>
+          <div className="border-t border-white/10 pt-4">
+            <label className="mb-1 flex items-center gap-1.5 text-xs text-slate-300">
+              <Globe className="h-3.5 w-3.5 text-cyan-300" /> Language
+            </label>
+            <select
+              value={language}
+              onChange={(e) => setLanguage(e.target.value)}
+              className="w-full rounded-lg border border-cyan-400/20 bg-[#071426] px-3 py-2 text-sm text-white"
+            >
+              <option value="en">English (US)</option>
+              <option value="ta">Tamil (தமிழ்)</option>
+              <option value="hi">Hindi (हिन्दी)</option>
+              <option value="es">Español</option>
+            </select>
           </div>
 
           <div className="border-t border-white/10 pt-4">
@@ -192,7 +158,6 @@ export const ProfileAndSettings: React.FC<ProfileAndSettingsProps> = ({
           </button>
         </form>
 
-        {/* Notification Center */}
         <div className="flex flex-col rounded-xl border border-cyan-400/15 bg-[#0D223B]/75 p-6 lg:col-span-6">
           <div className="flex items-center justify-between border-b border-white/10 pb-4">
             <div className="flex items-center gap-2.5">

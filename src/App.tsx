@@ -8,7 +8,7 @@ import {
 import React, { useCallback, useEffect, useState } from 'react';
 import { AquaAIAssistant } from './components/AquaAIAssistant';
 import { DigitalTwin3D } from './components/DigitalTwin3D';
-import { IntelligenceHub } from './components/IntelligenceHub';
+import { IntelligenceHub, type IntelligenceModuleTab } from './components/IntelligenceHub';
 import { ProfileAndSettings } from './components/ProfileAndSettings';
 import { UserDashboard } from './components/UserDashboard';
 import { api } from './lib/api';
@@ -18,7 +18,7 @@ type SiteTab = 'home' | 'intelligence' | 'twin' | 'aquaai' | 'settings';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<SiteTab>('home');
-  const [theme, setTheme] = useState<'dark' | 'light'>('dark');
+  const [intelligenceSubTab, setIntelligenceSubTab] = useState<IntelligenceModuleTab>('rainfall');
 
   const [dashboard, setDashboard] = useState<DashboardResponse | null>(null);
   const [liveTanks, setLiveTanks] = useState<Record<number, LiveTankTick>>({});
@@ -36,15 +36,6 @@ export default function App() {
   useEffect(() => {
     fetchDashboard();
   }, [fetchDashboard]);
-
-  useEffect(() => {
-    const html = document.documentElement;
-    if (theme === 'dark') {
-      html.classList.add('dark');
-    } else {
-      html.classList.remove('dark');
-    }
-  }, [theme]);
 
   // Real-time WebSocket Telemetry Connection
   useEffect(() => {
@@ -102,15 +93,20 @@ export default function App() {
     { id: 'settings', label: 'Settings', icon: Sliders },
   ];
 
+  const handleNavigate = (tab: SiteTab, subTab?: IntelligenceModuleTab) => {
+    if (subTab) setIntelligenceSubTab(subTab);
+    setActiveTab(tab);
+  };
+
   return (
-    <div className="min-h-screen bg-slate-100 text-slate-900 dark:bg-[#071426] dark:text-white transition-colors">
+    <div className="min-h-screen bg-[#071426] text-white">
       {/* Clean 3-Zone Top Bar Contract */}
-      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 dark:border-cyan-400/15 dark:bg-[#071426]/95">
+      <header className="sticky top-0 z-30 border-b border-cyan-400/15 bg-[#071426]/95">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-8 px-4 py-3.5 sm:px-6">
           {/* Zone 1: Brand Title */}
           <button
             onClick={() => setActiveTab('home')}
-            className="font-display text-lg font-bold tracking-tight text-slate-900 dark:text-white whitespace-nowrap shrink-0"
+            className="font-display text-lg font-bold tracking-tight text-white whitespace-nowrap shrink-0"
           >
             IMBRIX AI
           </button>
@@ -124,7 +120,7 @@ export default function App() {
                 className={`text-sm font-medium transition-colors whitespace-nowrap shrink-0 ${
                   activeTab === item.id
                     ? 'text-[#00D9FF]'
-                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
+                    : 'text-slate-300 hover:text-white'
                 }`}
               >
                 {item.label}
@@ -152,21 +148,20 @@ export default function App() {
             liveTanks={liveTanks}
             wsConnected={wsConnected}
             onRefresh={fetchDashboard}
-            onNavigateTab={(t) => setActiveTab(t === 'profile' ? 'settings' : t)}
+            onNavigateTab={handleNavigate}
           />
         )}
         {activeTab === 'intelligence' && (
-          <IntelligenceHub dashboard={dashboard} onRefreshDashboard={fetchDashboard} />
+          <IntelligenceHub
+            dashboard={dashboard}
+            onRefreshDashboard={fetchDashboard}
+            initialTab={intelligenceSubTab}
+          />
         )}
         {activeTab === 'twin' && <DigitalTwin3D dashboard={dashboard} liveTanks={liveTanks} />}
         {activeTab === 'aquaai' && <AquaAIAssistant />}
         {activeTab === 'settings' && (
-          <ProfileAndSettings
-            dashboard={dashboard}
-            theme={theme}
-            onToggleTheme={setTheme}
-            onRefreshDashboard={fetchDashboard}
-          />
+          <ProfileAndSettings dashboard={dashboard} onRefreshDashboard={fetchDashboard} />
         )}
       </main>
 

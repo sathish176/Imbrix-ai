@@ -1,25 +1,7 @@
-// In-memory session token store (kept out of localStorage/sessionStorage for security)
-let memoryToken: string | null = null;
-
-export function setAuthToken(token: string | null) {
-  memoryToken = token;
-}
-
-export function getAuthToken(): string | null {
-  return memoryToken;
-}
-
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
-  };
-  if (memoryToken) {
-    headers['Authorization'] = `Bearer ${memoryToken}`;
-  }
-
   const res = await fetch(path, {
     method,
-    headers,
+    headers: { 'Content-Type': 'application/json' },
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
 

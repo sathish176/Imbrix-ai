@@ -1,8 +1,21 @@
-import { AlertTriangle, ArrowUpRight, CloudRain, Droplets, Power, ShieldAlert, Wifi } from 'lucide-react';
+import {
+  Activity,
+  AlertTriangle,
+  ArrowUpRight,
+  Calculator,
+  CloudRain,
+  Cpu,
+  Droplets,
+  MapPin,
+  Power,
+  ShieldAlert,
+  Wifi,
+} from 'lucide-react';
 import React, { useState } from 'react';
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { api } from '../lib/api';
 import type { DashboardResponse, LiveTankTick } from '../types';
+import type { IntelligenceModuleTab } from './IntelligenceHub';
 import { CircularProgressRing, LiquidTankGauge } from './LiquidTankGauge';
 
 interface UserDashboardProps {
@@ -10,7 +23,7 @@ interface UserDashboardProps {
   liveTanks: Record<number, LiveTankTick>;
   wsConnected: boolean;
   onRefresh: () => void;
-  onNavigateTab: (tab: 'intelligence' | 'twin' | 'aquaai' | 'profile') => void;
+  onNavigateTab: (tab: 'intelligence' | 'twin' | 'aquaai' | 'settings', subTab?: IntelligenceModuleTab) => void;
 }
 
 export const UserDashboard: React.FC<UserDashboardProps> = ({
@@ -73,6 +86,38 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
   const onlineCount = data.devices.filter((d) => d.status === 'online').length;
   const nextForecast = data.forecasts[0];
 
+  const platformModules: Array<{
+    title: string;
+    subtitle: string;
+    icon: React.ComponentType<{ className?: string }>;
+    subTab: IntelligenceModuleTab;
+  }> = [
+    {
+      title: 'AI Rainfall Intelligence',
+      subtitle: 'LSTM, GRU, XGBoost & TFT storm inflow forecasts',
+      icon: CloudRain,
+      subTab: 'rainfall',
+    },
+    {
+      title: 'Rooftop Vision & Calculator',
+      subtitle: 'Aerial roof detection & exact litre yield estimator',
+      icon: Calculator,
+      subTab: 'rooftop',
+    },
+    {
+      title: 'IoT & Water Quality',
+      subtitle: 'ESP32 telemetry, pH, turbidity, TDS & EC screening',
+      icon: Cpu,
+      subTab: 'iot',
+    },
+    {
+      title: 'GIS Flood & Optimization',
+      subtitle: 'Catchment map, leak anomalies & MILP pump schedule',
+      icon: MapPin,
+      subTab: 'gis',
+    },
+  ];
+
   return (
     <div className="space-y-6">
       {/* Website Hero Banner */}
@@ -85,6 +130,17 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
         />
         <div className="absolute inset-0 bg-gradient-to-r from-[#071426] via-[#071426]/85 to-[#071426]/45" />
 
+        {/* Subtle animated rain streaks */}
+        <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+          {[14, 32, 51, 72, 88].map((leftPct, i) => (
+            <div
+              key={leftPct}
+              className="animate-rain absolute top-0 h-20 w-px bg-gradient-to-b from-transparent via-cyan-300/35 to-transparent"
+              style={{ left: `${leftPct}%`, animationDelay: `${i * 0.35}s` }}
+            />
+          ))}
+        </div>
+
         <div className="relative z-10 flex flex-col justify-between gap-6 p-6 sm:p-8 lg:flex-row lg:items-end">
           <div className="max-w-2xl">
             <div className="text-xs text-cyan-300">
@@ -95,25 +151,61 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
             </h1>
             <p className="mt-2.5 text-sm leading-relaxed text-slate-200">
               Explore live rainwater catchment telemetry, AI storm forecasting, rooftop yield detection, an interactive
-              3D Digital Twin, and AquaAI hydrological guidance.
+              3D Digital Twin, GIS flood mapping, and AquaAI hydrological guidance—open directly with zero sign-in.
             </p>
+
+            <div className="mt-5 flex flex-wrap gap-3">
+              <button
+                onClick={() => onNavigateTab('twin')}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-[#00D9FF] to-[#00D69A] px-4 py-2.5 text-xs font-semibold text-[#071426] hover:opacity-90"
+              >
+                Open 3D Digital Twin
+                <ArrowUpRight className="h-3.5 w-3.5" />
+              </button>
+              <button
+                onClick={() => onNavigateTab('intelligence', 'rooftop')}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-400/30 bg-[#071426]/80 px-4 py-2.5 text-xs font-medium text-cyan-100 hover:bg-[#123A58]"
+              >
+                Launch Harvesting Calculator
+              </button>
+              <button
+                onClick={() => onNavigateTab('intelligence', 'analytics')}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-[#071426]/70 px-4 py-2.5 text-xs font-medium text-slate-200 hover:bg-white/10"
+              >
+                Analytics & PDF Reports
+              </button>
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 shrink-0">
-            <div className="flex items-center gap-2 rounded-lg border border-cyan-400/25 bg-[#071426]/85 px-3 py-2 text-xs text-slate-200">
-              <Wifi className={`h-3.5 w-3.5 ${wsConnected ? 'text-[#00D69A]' : 'text-[#FFAA33]'}`} />
-              <span>{wsConnected ? 'Live Telemetry Stream' : 'Reconnecting Stream'}</span>
-            </div>
-            <button
-              onClick={() => onNavigateTab('twin')}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-[#00D9FF] to-[#00D69A] px-4 py-2 text-xs font-semibold text-[#071426] hover:opacity-90"
-            >
-              Open 3D Digital Twin
-              <ArrowUpRight className="h-3.5 w-3.5" />
-            </button>
+          <div className="flex items-center gap-2 rounded-lg border border-cyan-400/25 bg-[#071426]/85 px-3.5 py-2 text-xs text-slate-200 shrink-0">
+            <Wifi className={`h-3.5 w-3.5 ${wsConnected ? 'text-[#00D69A]' : 'text-[#FFAA33]'}`} />
+            <span>{wsConnected ? 'Live Telemetry Stream' : 'Reconnecting Stream'}</span>
           </div>
         </div>
       </section>
+
+      {/* Direct Access Module Cards */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {platformModules.map((mod) => {
+          const Icon = mod.icon;
+          return (
+            <button
+              key={mod.title}
+              onClick={() => onNavigateTab('intelligence', mod.subTab)}
+              className="group flex flex-col justify-between rounded-xl border border-cyan-400/15 bg-[#0D223B]/75 p-4 text-left transition-colors hover:border-[#00D9FF]/50 hover:bg-[#123A58]/50"
+            >
+              <div className="flex items-center justify-between">
+                <Icon className="h-5 w-5 text-[#00D9FF]" />
+                <ArrowUpRight className="h-4 w-4 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-cyan-300" />
+              </div>
+              <div className="mt-3">
+                <div className="font-display text-sm font-semibold text-white">{mod.title}</div>
+                <p className="mt-1 text-xs leading-relaxed text-slate-400">{mod.subtitle}</p>
+              </div>
+            </button>
+          );
+        })}
+      </div>
 
       {controlMsg && (
         <div className="flex items-center gap-2.5 rounded-lg border border-[#FFAA33]/40 bg-[#FFAA33]/10 px-4 py-3 text-xs text-[#FFD18C]">
@@ -248,7 +340,10 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
             <div className="border-t border-white/10 pt-4">
               <div className="flex items-center justify-between text-xs">
                 <span className="font-medium text-slate-300">Filtration Screening (Non-Potable)</span>
-                <button onClick={() => onNavigateTab('intelligence')} className="text-cyan-300 hover:underline">
+                <button
+                  onClick={() => onNavigateTab('intelligence', 'iot')}
+                  className="text-cyan-300 hover:underline"
+                >
                   Full Telemetry
                 </button>
               </div>
@@ -284,7 +379,7 @@ export const UserDashboard: React.FC<UserDashboardProps> = ({
               <p className="text-xs text-slate-400">Litres per minute across last 12 telemetry intervals · DEMO DATA</p>
             </div>
             <button
-              onClick={() => onNavigateTab('intelligence')}
+              onClick={() => onNavigateTab('intelligence', 'analytics')}
               className="text-xs font-medium text-cyan-300 hover:underline"
             >
               Open Analytics

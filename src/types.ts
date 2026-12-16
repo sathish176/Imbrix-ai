@@ -1,20 +1,5 @@
-export type UserRole = 'super_admin' | 'user';
-
-export interface UserProfile {
-  id: number;
-  email: string;
-  full_name: string;
-  role: UserRole;
-  status: string;
-  email_verified: boolean;
-  language?: string;
-  theme?: 'dark' | 'light';
-  notificationPrefs?: Record<string, boolean>;
-}
-
 export interface BuildingInfo {
   id: number;
-  user_id: number;
   name: string;
   address: string;
   city: string;

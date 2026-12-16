@@ -30,15 +30,24 @@ import {
 import { api } from '../lib/api';
 import type { DashboardResponse, ForecastItem, IoTDeviceInfo, WaterQualityReading } from '../types';
 
-type ModuleTab = 'rainfall' | 'rooftop' | 'iot' | 'optimization' | 'gis' | 'analytics';
+export type IntelligenceModuleTab = 'rainfall' | 'rooftop' | 'iot' | 'optimization' | 'gis' | 'analytics';
 
 interface IntelligenceHubProps {
   dashboard: DashboardResponse | null;
   onRefreshDashboard: () => void;
+  initialTab?: IntelligenceModuleTab;
 }
 
-export const IntelligenceHub: React.FC<IntelligenceHubProps> = ({ dashboard, onRefreshDashboard }) => {
-  const [activeTab, setActiveTab] = useState<ModuleTab>('rainfall');
+export const IntelligenceHub: React.FC<IntelligenceHubProps> = ({
+  dashboard,
+  onRefreshDashboard,
+  initialTab = 'rainfall',
+}) => {
+  const [activeTab, setActiveTab] = useState<IntelligenceModuleTab>(initialTab);
+
+  useEffect(() => {
+    setActiveTab(initialTab);
+  }, [initialTab]);
 
   // Rainfall state
   const [rainfallData, setRainfallData] = useState<{
@@ -367,7 +376,7 @@ export const IntelligenceHub: React.FC<IntelligenceHubProps> = ({ dashboard, onR
             return (
               <button
                 key={t.id}
-                onClick={() => setActiveTab(t.id as ModuleTab)}
+                onClick={() => setActiveTab(t.id as IntelligenceModuleTab)}
                 className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium transition-colors whitespace-nowrap ${
                   activeTab === t.id
                     ? 'bg-[#123A58] text-[#00D9FF]'

@@ -28,42 +28,21 @@ const MATERIAL_RUNOFF_MAP: Record<string, number> = {
   'Green Roof': 0.45,
 };
 
-function getDefaultContext() {
-  const building = db.prepare('SELECT * FROM buildings ORDER BY id ASC LIMIT 1').get() as {
-    id: number;
-    user_id: number;
-    name: string;
-    city: string;
-    lat: number;
-    lng: number;
-  };
-  return {
-    buildingId: building?.id ?? 1,
-    userId: building?.user_id ?? 2,
-  };
+function getPrimaryBuildingId(): number {
+  const building = db.prepare('SELECT id FROM buildings ORDER BY id ASC LIMIT 1').get() as { id: number } | undefined;
+  return building?.id ?? 1;
 }
 
-// ---------------------------------------------------------------------------
-// HEALTH CHECK
-// ---------------------------------------------------------------------------
 app.get('/api/health', (_req, res) => {
   res.json({
     status: 'ok',
     service: 'IMBRIX AI Website',
     timestamp: new Date().toISOString(),
-    integrations: {
-      geminiConfigured: Boolean(process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY !== 'MY_GEMINI_API_KEY'),
-      openWeatherConfigured: Boolean(process.env.OPENWEATHER_API_KEY),
-      mqttConfigured: Boolean(process.env.MQTT_BROKER_URL),
-    },
   });
 });
 
-// ---------------------------------------------------------------------------
-// PUBLIC DASHBOARD & CORE TELEMETRY
-// ---------------------------------------------------------------------------
 app.get('/api/dashboard', (_req, res) => {
-  const { buildingId, userId } = getDefaultContext();
+  const buildingId = getPrimaryBuildingId();
   const building = db.prepare('SELECT * FROM buildings WHERE id = ?').get(buildingId) as Record<string, unknown>;
   const rooftop = db.prepare('SELECT * FROM rooftops WHERE building_id = ?').get(buildingId) as Record<string, unknown>;
   const tanks = db.prepare('SELECT * FROM tanks WHERE building_id = ?').all(buildingId) as Array<Record<string, unknown>>;
@@ -91,7 +70,7 @@ app.get('/api/dashboard', (_req, res) => {
   const recommendations = db
     .prepare("SELECT * FROM recommendations WHERE building_id = ? AND status = 'active' ORDER BY id DESC")
     .all(buildingId);
-  const notifications = db.prepare('SELECT * FROM notifications WHERE user_id = ? ORDER BY id DESC LIMIT 6').all(userId);
+  const notifications = db.prepare('SELECT * FROM notifications ORDER BY id DESC LIMIT 6').all();
   const quality = tankIds.length
     ? db.prepare('SELECT * FROM water_quality_readings WHERE tank_id = ? ORDER BY id DESC LIMIT 1').get(tankIds[0])
     : null;
@@ -124,9 +103,6 @@ app.get('/api/dashboard', (_req, res) => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// SMART ROOFTOP DETECTION & HARVESTING CALCULATOR
-// ---------------------------------------------------------------------------
 app.post('/api/rooftops/calculate', (req, res) => {
   const { rainfallMm, roofAreaSqm, material, roofType, collectionEfficiency, tankCapacityLitres } = req.body as {
     rainfallMm?: number;
@@ -208,7 +184,7 @@ app.put('/api/rooftops', (req, res) => {
     collectionEff?: number;
     detectionMethod?: string;
   };
-  const { buildingId } = getDefaultContext();
+  const buildingId = getPrimaryBuildingId();
   const coeff = MATERIAL_RUNOFF_MAP[material || 'Concrete'] ?? 0.85;
   db.prepare(`
     UPDATE rooftops
@@ -226,9 +202,6 @@ app.put('/api/rooftops', (req, res) => {
   res.json({ updated: true, buildingId, runoffCoeff: coeff });
 });
 
-// ---------------------------------------------------------------------------
-// TANKS & HARDWARE-SAFE CONTROLS
-// ---------------------------------------------------------------------------
 app.post('/api/tanks/:id/control', (req, res) => {
   const tankId = Number(req.params.id);
   const { pumpStatus, valveStatus, autoOptimize } = req.body as {
@@ -303,11 +276,8 @@ app.post('/api/telemetry/simulate', (req, res) => {
   res.json(flags);
 });
 
-// ---------------------------------------------------------------------------
-// IOT DEVICES & HARDWARE INGESTION
-// ---------------------------------------------------------------------------
 app.get('/api/iot/devices', (_req, res) => {
-  const { buildingId } = getDefaultContext();
+  const buildingId = getPrimaryBuildingId();
   const devices = db
     .prepare(
       `SELECT d.*, t.name as tank_name
@@ -333,7 +303,7 @@ app.post('/api/iot/devices', (req, res) => {
     return;
   }
 
-  const { buildingId } = getDefaultContext();
+  const buildingId = getPrimaryBuildingId();
   const tank = db
     .prepare('SELECT id FROM tanks WHERE building_id = ? AND (? IS NULL OR id = ?) LIMIT 1')
     .get(buildingId, tankId ?? null, tankId ?? null) as { id: number } | undefined;
@@ -423,17 +393,14 @@ app.post('/api/iot/ingest', (req, res) => {
   res.status(201).json({ status: 'ingested', tankId: device.tank_id, waterLevelPct: pct });
 });
 
-// ---------------------------------------------------------------------------
-// RAINFALL INTELLIGENCE, WATER QUALITY, OPTIMIZATION, LEAKS
-// ---------------------------------------------------------------------------
 app.get('/api/rainfall', async (_req, res) => {
-  const { buildingId } = getDefaultContext();
+  const buildingId = getPrimaryBuildingId();
   const building = db.prepare('SELECT city, lat, lng FROM buildings WHERE id = ?').get(buildingId) as
     | { city: string; lat: number; lng: number }
     | undefined;
   const historical = db.prepare('SELECT * FROM rainfall_records WHERE building_id = ? ORDER BY recorded_at ASC').all(buildingId);
   const forecasts = db.prepare('SELECT * FROM weather_forecasts WHERE building_id = ?').all(buildingId);
-  const aiConfigRow = db.prepare("SELECT value FROM system_config WHERE key = 'ai_models'").get() as
+  const aiConfigRow = db.prepare("SELECT value FROM site_settings WHERE key = 'ai_models'").get() as
     | { value: string }
     | undefined;
 
@@ -465,7 +432,7 @@ app.get('/api/rainfall', async (_req, res) => {
 });
 
 app.get('/api/quality', (_req, res) => {
-  const { buildingId } = getDefaultContext();
+  const buildingId = getPrimaryBuildingId();
   const readings = db
     .prepare(
       `SELECT w.*, t.name as tank_name
@@ -484,26 +451,20 @@ app.get('/api/quality', (_req, res) => {
 });
 
 app.get('/api/optimization', (_req, res) => {
-  const { buildingId } = getDefaultContext();
+  const buildingId = getPrimaryBuildingId();
   res.json(buildOptimizationSchedule(buildingId));
 });
 
 app.get('/api/leaks', (_req, res) => {
-  const { buildingId } = getDefaultContext();
+  const buildingId = getPrimaryBuildingId();
   res.json({
     anomalies: evaluateLeakAnomalies(buildingId),
     simulationFlags: getTelemetrySimulationFlags(),
   });
 });
 
-// ---------------------------------------------------------------------------
-// AQUAAI CONVERSATIONAL ASSISTANT
-// ---------------------------------------------------------------------------
 app.get('/api/aquaai/history', (_req, res) => {
-  const { userId } = getDefaultContext();
-  const messages = db
-    .prepare('SELECT id, role, content, created_at FROM chat_messages WHERE user_id = ? ORDER BY id ASC LIMIT 50')
-    .all(userId);
+  const messages = db.prepare('SELECT id, role, content, created_at FROM chat_messages ORDER BY id ASC LIMIT 50').all();
   res.json({ messages });
 });
 
@@ -514,7 +475,7 @@ app.post('/api/aquaai/chat', async (req, res) => {
     return;
   }
 
-  const { buildingId, userId } = getDefaultContext();
+  const buildingId = getPrimaryBuildingId();
   const building = db.prepare('SELECT name, city FROM buildings WHERE id = ?').get(buildingId) as { name: string; city: string };
   const rooftop = db.prepare('SELECT area_sqm, material, runoff_coeff FROM rooftops WHERE building_id = ?').get(buildingId) as {
     area_sqm: number;
@@ -539,18 +500,16 @@ app.post('/api/aquaai/chat', async (req, res) => {
   const forecasts = db
     .prepare('SELECT horizon, rain_mm, rain_probability, intensity FROM weather_forecasts WHERE building_id = ?')
     .all(buildingId) as Array<{ horizon: string; rain_mm: number; rain_probability: number; intensity: string }>;
-  const notifs = db
-    .prepare('SELECT title FROM notifications WHERE user_id = ? AND is_read = 0')
-    .all(userId) as Array<{ title: string }>;
+  const notifs = db.prepare('SELECT title FROM notifications WHERE is_read = 0').all() as Array<{ title: string }>;
   const history = db
-    .prepare('SELECT role, content FROM chat_messages WHERE user_id = ? ORDER BY id DESC LIMIT 8')
-    .all(userId)
+    .prepare('SELECT role, content FROM chat_messages ORDER BY id DESC LIMIT 8')
+    .all()
     .reverse() as Array<{ role: 'user' | 'assistant'; content: string }>;
 
   try {
     const reply = await generateAquaAIReply(message.trim(), history, {
-      userName: 'Site Operator',
-      role: 'operator',
+      userName: 'Site Visitor',
+      role: 'public',
       buildingName: building?.name || 'Verdant Innovation Wing',
       city: building?.city || 'Coimbatore',
       roofAreaSqm: rooftop?.area_sqm || 640,
@@ -581,8 +540,8 @@ app.post('/api/aquaai/chat', async (req, res) => {
       activeAlerts: notifs.map((n) => n.title),
     });
 
-    db.prepare('INSERT INTO chat_messages (user_id, role, content) VALUES (?, ?, ?)').run(userId, 'user', message.trim());
-    db.prepare('INSERT INTO chat_messages (user_id, role, content) VALUES (?, ?, ?)').run(userId, 'assistant', reply);
+    db.prepare('INSERT INTO chat_messages (role, content) VALUES (?, ?)').run('user', message.trim());
+    db.prepare('INSERT INTO chat_messages (role, content) VALUES (?, ?)').run('assistant', reply);
 
     res.json({ reply });
   } catch (err) {
@@ -591,9 +550,6 @@ app.post('/api/aquaai/chat', async (req, res) => {
   }
 });
 
-// ---------------------------------------------------------------------------
-// GIS SMART WATER MAP, ANALYTICS, NOTIFICATIONS, REPORTS, SETTINGS
-// ---------------------------------------------------------------------------
 app.get('/api/gis', (_req, res) => {
   const nodes = db
     .prepare(
@@ -622,7 +578,7 @@ app.get('/api/gis', (_req, res) => {
 });
 
 app.get('/api/analytics', (_req, res) => {
-  const { buildingId } = getDefaultContext();
+  const buildingId = getPrimaryBuildingId();
   const rainfall = db
     .prepare('SELECT rainfall_mm, intensity_mm_hr, recorded_at FROM rainfall_records WHERE building_id = ? ORDER BY recorded_at ASC')
     .all(buildingId) as Array<{ rainfall_mm: number; intensity_mm_hr: number; recorded_at: string }>;
@@ -665,21 +621,18 @@ app.get('/api/analytics', (_req, res) => {
 });
 
 app.get('/api/notifications', (_req, res) => {
-  const { userId } = getDefaultContext();
-  const items = db.prepare('SELECT * FROM notifications WHERE user_id = ? ORDER BY id DESC LIMIT 30').all(userId);
+  const items = db.prepare('SELECT * FROM notifications ORDER BY id DESC LIMIT 30').all();
   res.json({ notifications: items });
 });
 
 app.patch('/api/notifications/:id/read', (req, res) => {
   const id = Number(req.params.id);
-  const { userId } = getDefaultContext();
-  db.prepare('UPDATE notifications SET is_read = 1 WHERE id = ? AND user_id = ?').run(id, userId);
+  db.prepare('UPDATE notifications SET is_read = 1 WHERE id = ?').run(id);
   res.json({ ok: true });
 });
 
 app.post('/api/notifications/read-all', (_req, res) => {
-  const { userId } = getDefaultContext();
-  db.prepare('UPDATE notifications SET is_read = 1 WHERE user_id = ?').run(userId);
+  db.prepare('UPDATE notifications SET is_read = 1').run();
   res.json({ ok: true });
 });
 
@@ -690,15 +643,14 @@ app.post('/api/reports', (req, res) => {
     period?: string;
     summary?: Record<string, unknown>;
   };
-  const { buildingId, userId } = getDefaultContext();
+  const buildingId = getPrimaryBuildingId();
   const id = Number(
     db
       .prepare(
-        `INSERT INTO reports (user_id, building_id, title, report_type, period, summary_json)
-         VALUES (?, ?, ?, ?, ?, ?)`
+        `INSERT INTO reports (building_id, title, report_type, period, summary_json)
+         VALUES (?, ?, ?, ?, ?)`
       )
       .run(
-        userId,
         buildingId,
         title || 'IMBRIX AI Water Intelligence Report',
         reportType || 'harvest_summary',
@@ -710,23 +662,18 @@ app.post('/api/reports', (req, res) => {
 });
 
 app.put('/api/settings', (req, res) => {
-  const { language, theme, notificationPrefs, buildingName, city } = req.body as {
+  const { language, notificationPrefs, buildingName, city } = req.body as {
     language?: string;
-    theme?: string;
     notificationPrefs?: Record<string, boolean>;
     buildingName?: string;
     city?: string;
   };
-  const { buildingId, userId } = getDefaultContext();
+  const buildingId = getPrimaryBuildingId();
 
-  if (language || theme || notificationPrefs) {
-    db.prepare(
-      `UPDATE users
-       SET language = COALESCE(?, language),
-           theme = COALESCE(?, theme),
-           notification_prefs_json = COALESCE(?, notification_prefs_json)
-       WHERE id = ?`
-    ).run(language || null, theme || null, notificationPrefs ? JSON.stringify(notificationPrefs) : null, userId);
+  if (language || notificationPrefs) {
+    db.prepare("INSERT OR REPLACE INTO site_settings (key, value, updated_at) VALUES ('preferences', ?, datetime('now'))").run(
+      JSON.stringify({ language: language || 'en', notificationPrefs: notificationPrefs || {} })
+    );
   }
 
   if (buildingName || city) {
@@ -740,9 +687,6 @@ app.put('/api/settings', (req, res) => {
   res.json({ updated: true });
 });
 
-// ---------------------------------------------------------------------------
-// START SERVER + WEBSOCKETS + VITE / STATIC SERVING ON PORT 3000
-// ---------------------------------------------------------------------------
 async function startServer() {
   const server = http.createServer(app);
   const wss = new WebSocketServer({ server, path: '/ws' });
